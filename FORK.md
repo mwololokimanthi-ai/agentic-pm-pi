@@ -51,6 +51,23 @@ This writes `.agents/skills/`, `.agents/apm-guides/`, `.apm/` and
 from the working directory up to the repository root, so each git worktree needs
 its own install unless `.agents/` is committed.
 
+**Pi gates project `.agents/skills/` behind project trust.** On first start in a
+fresh project pi asks whether to trust it; answer yes, or pass `--approve` for a
+single run. Without trust the ten skills are installed on disk and silently not
+loaded (`dist/core/package-manager.js:2202`, `projectTrusted ? collectAncestorAgentsSkillDirs(cwd) : []`).
+The trust decision is stored in `~/.pi/agent/trust.json`. A user-level install at
+`~/.agents/skills/` needs no trust but does not satisfy the bundle's
+`.agents/apm-guides/...` references.
+
+Verify an install by forcing a skill rather than asking the model whether it can
+see one:
+
+```sh
+cd <installed project> && pi -p "/skill:apm-3-initiate-worker"
+```
+
+It answers by asking for the agent ID per §1.1 of that skill.
+
 ## Merge a new upstream release
 
 ```sh
@@ -65,3 +82,13 @@ VERSION=<upstream>-pi.N npm run build:release
 copies all guides to all targets; only the pi bundle references it. The file
 opens by stating that it applies only to the `ledger` tmux session, so it is
 inert elsewhere.
+
+## Visibility
+
+The repository is public because `apm custom` downloads release assets through
+the unauthenticated browser URL. Measured 2026-12-02: with a valid token,
+`https://github.com/<owner>/<repo>/releases/download/<tag>/<asset>` returns
+**404**, while `https://api.github.com/repos/<owner>/<repo>/releases/assets/<id>`
+returns **302**. A private repository therefore cannot be installed with
+`apm custom`, `apm update` or `apm restore`. It is a pushed clone, not a GitHub
+fork object, so visibility can be switched back.

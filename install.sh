@@ -94,30 +94,46 @@ if [ -z "$TAG" ]; then
 fi
 say "install: release $TAG"
 
-# 4. Fresh install through the CLI; upgrade by replacing the stateless bundle.
-#    `apm update` is interactive-only (it calls selectRelease whenever a newer
-#    release exists), so an unattended upgrade cannot go through it.
-if [ ! -f .apm/metadata.json ]; then
-  say "install: running apm custom -t $TAG -a pi"
-  apm custom -r "$REPO" -t "$TAG" -a pi -f || die "apm custom failed"
-else
-  current="$(node -e 'try{process.stdout.write(require("./.apm/metadata.json").releaseVersion||"")}catch{}')"
-  say "install: already initialized on ${current:-an unknown release}, replacing .agents/"
+# 4. Three cases:
+#    a. no .apm/ at all          -> `apm custom` scaffolds .apm/ and .agents/
+#    b. .apm/metadata.json       -> replace .agents/, bump the metadata
+#    c. .apm/ but no metadata    -> replace .agents/, write the metadata, leave
+#                                   the existing .apm/ documents alone
+#    `apm update` is not used: it calls selectRelease whenever a newer release
+#    exists, which needs a TTY. Case c exists because a project can already be
+#    running APM from before metadata.json was introduced, with a live
+#    plan/spec/tracker that must never be overwritten by bundle templates.
+overlay_bundle() {
+  local write_meta="$1"
   tmp="$(mktemp -d)"
   trap 'rm -rf "$tmp"' EXIT
   url="https://github.com/$REPO/releases/download/$TAG/pi.zip"
   curl -fsSL "$url" -o "$tmp/pi.zip" || die "download failed: $url"
   unzip -q "$tmp/pi.zip" -d "$tmp/bundle" || die "unzip failed"
   [ -d "$tmp/bundle/.agents/skills" ] || die "bundle layout unexpected: no .agents/skills"
-  # .apm/ holds session state and is never touched; .agents/ is stateless config.
   mkdir -p .agents
   cp -a "$tmp/bundle/.agents/skills/." .agents/skills/
   cp -a "$tmp/bundle/.agents/apm-guides/." .agents/apm-guides/
-  node - "$TAG" "$tmp/bundle" <<'NODE'
+  node - "$TAG" "$tmp/bundle" "$write_meta" <<'NODE'
 const fs = require('fs'), path = require('path');
-const [tag, bundle] = process.argv.slice(2);
+const [tag, bundle, create] = process.argv.slice(2);
 const file = '.apm/metadata.json';
-const meta = JSON.parse(fs.readFileSync(file, 'utf8'));
+let meta;
+if (create === 'create') {
+  const hex = Math.random().toString(16).slice(2, 8);
+  meta = {
+    sessionId: `${new Date().toISOString().slice(0, 10)}-${hex}`,
+    source: 'custom',
+    repository: process.env.INSTALL_REPO,
+    releaseVersion: tag,
+    cliVersion: null,
+    assistants: ['pi'],
+    assistantNames: { pi: 'Pi coding agent (project install under .agents/)' },
+  };
+} else {
+  meta = JSON.parse(fs.readFileSync(file, 'utf8'));
+  meta.releaseVersion = tag;
+}
 const files = [];
 const walk = (dir) => {
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -127,12 +143,23 @@ const walk = (dir) => {
   }
 };
 walk(path.join(bundle, '.agents'));
-meta.releaseVersion = tag;
 meta.installedAt = new Date().toISOString();
 meta.installedFiles = meta.installedFiles || {};
 meta.installedFiles.pi = files.sort();
 fs.writeFileSync(file, JSON.stringify(meta, null, 2) + '\n');
 NODE
+}
+
+if [ ! -d .apm ]; then
+  say "install: running apm custom -t $TAG -a pi"
+  apm custom -r "$REPO" -t "$TAG" -a pi -f || die "apm custom failed"
+elif [ -f .apm/metadata.json ]; then
+  current="$(node -e 'try{process.stdout.write(require("./.apm/metadata.json").releaseVersion||"")}catch{}')"
+  say "install: already initialized on ${current:-an unknown release}, replacing .agents/"
+  overlay_bundle update
+else
+  say "install: .apm/ exists without metadata.json, replacing .agents/ and leaving .apm/ documents untouched"
+  INSTALL_REPO="$REPO" overlay_bundle create
 fi
 
 # 5. Project trust

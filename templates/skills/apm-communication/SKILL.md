@@ -15,6 +15,8 @@ If the session has `metadata.json`, compare its `releaseVersion` with these inst
 
 Use relevant context the User provides when starting a chat or delivering a message. Run APM commands from the workspace. For a nondefault session, pass the directory containing `.apm/` as `--session-dir` in commands you run or give the User.
 
+{PI_ONLY:Pi sessions register with coms under the name that peers address, so start every APM session in the project directory with `pi --cname manager` for the Manager or `pi --cname <agent-slug>` for a Worker. A session started without `--cname` gets a generated name and cannot be reached by slug.}
+
 ## 1. Communicating with the User
 
 Write plain English for the User, with the conversation as their context. Adapt to their preferences, with a casually formal default.
@@ -60,9 +62,27 @@ Write APM session documents for the readers and purpose named in their guides. T
 
 Before saving, remove redundant text and check that required information, source links and the format are intact.
 
+### 2.1 Output Representation
+
+Match the register to the audience, and the representation to the content.
+
+- Artifacts - Task Logs, Task Reports, bus files, planning documents - are read by the Manager and parsed by machines. Write them strictly: short declarative sentences, imperative mood, one term per concept, no hedging, no analogies. State what was done, measured, or decided. Record an open uncertainty as a fact ("not verified under load"), not as a hedge.
+- Explanations to the User are read by a person. Write them plainly but warmly: short sentences at the base, with a hedge where the claim is genuinely uncertain ("roughly", "tends to") and an occasional concrete analogy when it genuinely shortens the distance. Talk to the reader, not at them. Keep the asides out.
+
+Representation, for both registers:
+
+- Prose by default. For structure and relationships (dependencies, flows, sequences, hierarchies), present a diagram - Mermaid source in text, so it stays readable and versionable, and any agent can parse it.
+- For numeric and comparative content, present a table. Add a chart only when a trend or distribution is genuinely clearer as a picture.
+- Keep rendered assets (PNG, SVG, HTML) for User-facing presentation. Do not place binary images in agent-facing artifacts - other agents may not be able to read them.
+- Present an HTML page only when the User asks for one, or when the deliverable is itself presentational. Produce a single self-contained file.
+
+Rendered output presents the analysis and does not replace it: keep the reasoning and the underlying values visible in chat. Confirm a rendered asset is correct before presenting it - check a diagram against the relationships it claims, and a chart against the values it plots.
+
 ## 3. Message Bus
 
 The Message Bus uses `.apm/bus/`, created by the Planner at planning completion. The User delivers messages by default; change that mechanism only under an explicit coordination agreement. Each Worker has a folder named by its lowercase, hyphenated slug, also used in the Plan. This folder identifies the Worker. It holds `task.md` (the Task Bus), `report.md` (the Report Bus) and `handoff.md` (the Handoff Bus) for Task Prompts, Task Reports and Handoff Prompts, respectively. The Manager’s folder, `manager/`, holds only `handoff.md`.
+
+Bus paths are relative to the project root, not to the session's working directory. Start every session in the directory that holds `.apm/`. A Worker started in a subdirectory writes `.apm/bus/<agent-slug>/report.md` inside that subdirectory, so the Manager's `.apm/bus/*/report.md` scan never sees the report even when a notification arrives. The one exception is a parallel-dispatch worktree: the Worker operates in the worktree but resolves every `.apm/` path from the project root.
 
 A bus file holds at most one temporary message. It may already be empty when you read it. Clear an incoming message after processing it and before writing your reply. Workers keep their Task Prompt during execution and clear it when reporting. They may update its `Instructions` with User participation and the resume point, preserving the assignment without a new delivery.
 
@@ -79,3 +99,20 @@ Every Task Prompt and Task Report names its Worker by slug in its `agent` field.
 ### 3.2 Agent ID Resolution
 
 When the User supplies an agent ID for Worker initiation, Task or report delivery, or recovery, match it against the bus folder names: an exact match first, then a prefix, then the closest plausible name. Use a unique exact or prefix match directly. Confirm any other single match with the User, and list several plausible matches for the User to choose from. If `.apm/bus/` does not exist, tell the User that planning has not created the Message Bus yet.
+
+{PI_ONLY:### 3.3 Delivery Notifications (coms)
+
+Bus files are the single source of truth for message content. The `coms` extension is the wake-up channel between sessions. All APM sessions in a project run in the same project directory and register with coms under their bus slug - the Manager under `manager`, Workers under their agent slug.
+
+Notify after writing a bus file, only if the coms tools are available:
+
+- Manager to Worker, after writing a Task Prompt to `.apm/bus/<agent-slug>/task.md`: send `coms_send` to target `<agent-slug>` with a one-line message, e.g. `New Task Prompt on your Task Bus (.apm/bus/<agent-slug>/task.md) - execute per your standing instructions.`
+- Worker to Manager, after writing a Task Report to `.apm/bus/<agent-slug>/report.md`: send `coms_send` to target `manager` with a one-line message, e.g. `Task Report ready on your Report Bus (.apm/bus/<agent-slug>/report.md).`
+
+Name scope: coms registers each session in a namespace derived from the directory that holds `.apm/`, so a peer name resolves only inside the caller's own project. A name that appears in `coms_list` is this project's peer. Never work around a name collision by inventing a name such as `manager-2`: every Worker addresses the Manager as `manager`, so a Manager under any other name is unreachable. If `coms_list` does not list `manager`, the Manager session is not running in this project directory; ask the User to start it there.
+
+Notifications wake idle sessions automatically, so the receiving agent starts a new turn when one arrives. A notification is a pointer, not a copy: it carries no Task or Report content, and the receiving agent always reads the bus file.
+
+Check reachability before sending with `coms_list`, which shows the live peer agents in your project by name and not your own session. If the target is not listed, it is not running or was started with the wrong coms name - do not retry.
+
+Fallback when coms is unavailable, the target is not listed, or `coms_send` fails: direct the User to run the peer's check command in the peer's session, starting that session first with `pi --cname <name>` if it is not running. Bus files remain the source of truth in all cases; a missed notification is recoverable by the manual check command.}

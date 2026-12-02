@@ -31,6 +31,8 @@ Read other APM session documents only when these files point you to them.
 
 ### 1.1 Registration
 
+{PI_ONLY:If the tmux session is `ledger`, read `{GUIDE_PATH:pane-contract}` and follow it exactly: never run `tmux new-window`, `tmux new-session`, `tmux split-window`, `tmux select-layout` or `tmux resize-pane`, and make no pane or window for a subagent.}
+
 Use the agent ID the User supplied to identify your Worker. If it is missing, ask for it.
 
 1. Match the agent ID to a folder in `.apm/bus/` per `{SKILL_PATH:apm-communication}` §3.2. This is your bus folder.

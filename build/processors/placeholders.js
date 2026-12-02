@@ -29,7 +29,11 @@ import { skillPath, skillDirectory, guidePath, isSingleSkill } from './paths.js'
 export function replacePlaceholders(content, context) {
   const { version, target } = context;
   const assistant = target.assistant ?? target.id;
-  const invoke = skill => assistant === 'claude' ? `/${skill}` : `Use the ${skill} skill`;
+  const invoke = skill => {
+    if (assistant === 'claude') return `/${skill}`;
+    if (assistant === 'pi') return `/skill:${skill}`;
+    return `Use the ${skill} skill`;
+  };
   const apm = request => assistant === 'claude' ? `/apm ${request}` : `Use the apm skill. ${request}`;
   const actions = isSingleSkill(target) ? {
     START_MANAGER: apm('Start as Manager'),
@@ -38,8 +42,8 @@ export function replacePlaceholders(content, context) {
     CHECK_REPORTS: apm('Check reports')
   } : {
     START_MANAGER: invoke('apm-2-initiate-manager'),
-    START_WORKER: assistant === 'claude'
-      ? '/apm-3-initiate-worker <agent-id>'
+    START_WORKER: assistant === 'claude' || assistant === 'pi'
+      ? `${invoke('apm-3-initiate-worker')} <agent-id>`
       : `${invoke('apm-3-initiate-worker')} for Worker <agent-id>`,
     CHECK_TASKS: invoke('apm-4-check-tasks'),
     CHECK_REPORTS: invoke('apm-5-check-reports')
@@ -52,5 +56,6 @@ export function replacePlaceholders(content, context) {
     .replace(/{CLAUDE_ONLY:([^}]*)}/g, (_match, text) => (assistant === 'claude' ? text : ''))
     .replace(/{SKILL_PATH:([^}]+)}/g, (_match, name) => skillPath(target, name))
     .replace(/{SKILL_DIR:([^}]+)}/g, (_match, name) => skillDirectory(target, name))
-    .replace(/{GUIDE_PATH:([^}]+)}/g, (_match, name) => guidePath(target, name));
+    .replace(/{GUIDE_PATH:([^}]+)}/g, (_match, name) => guidePath(target, name))
+    .replace(/{PI_ONLY:([^}]*)}/g, (_match, text) => (assistant === 'pi' ? text : ''));
 }

@@ -55,8 +55,8 @@ export function validateConfig(config) {
       if (target.format !== undefined && !['multi-skill', 'single-skill'].includes(target.format)) {
         errors.push(`${prefix}: "format" must be "multi-skill" or "single-skill"`);
       }
-      if (target.assistant !== undefined && !['agents', 'claude'].includes(target.assistant)) {
-        errors.push(`${prefix}: "assistant" must be "agents" or "claude"`);
+      if (target.assistant !== undefined && !['agents', 'claude', 'pi'].includes(target.assistant)) {
+        errors.push(`${prefix}: "assistant" must be "agents", "claude" or "pi"`);
       }
       if (target.format === 'single-skill' && !target.assistant) {
         errors.push(`${prefix}: single-skill targets require "assistant"`);

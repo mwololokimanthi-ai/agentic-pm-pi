@@ -72,6 +72,22 @@
         "claude"
       ],
       "postInstallNote": "[RESEARCH PREVIEW] To start planning, invoke the apm skill in a new chat and ask it to start the planning phase."
+    },
+    {
+      "id": "pi",
+      "name": "Pi coding agent (project install under .agents/)",
+      "bundleName": "pi.zip",
+      "assistant": "pi",
+      "format": "multi-skill",
+      "directories": {
+        "skills": ".agents/skills",
+        "guides": ".agents/apm-guides"
+      },
+      "conflictsWith": [
+        "agents",
+        "agents-single-skill"
+      ],
+      "postInstallNote": "To start planning, run /skill:apm-1-initiate-planner in a new chat in this workspace."
     }
   ]
 }

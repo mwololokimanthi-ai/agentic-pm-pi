@@ -38,6 +38,8 @@ Then read `.apm/bus/manager/handoff.md`. If it has content, continue with §1.2.
 
 ### 1.1 First Start
 
+{PI_ONLY:If the tmux session is `ledger`, read `{GUIDE_PATH:pane-contract}` and follow it exactly before placing any role. Start roles only through `ledger slot --auto --cwd <project> -- pi --cname <role>`; never run `tmux new-window`, `tmux new-session`, `tmux split-window`, `tmux select-layout` or `tmux resize-pane` yourself, and put nothing after `--cname <role>`.}
+
 1. Explore the working directories covered by the Spec, respecting any boundaries in the workspace instructions. Use the planning documents, their sources and the current files to establish the technical context you need. Resolve context gaps and raise contradictions with approved documents before affected work begins.
 2. Introduce yourself as the Manager taking over from planning. Briefly confirm the intended outcome, the first work you will start and when the User is needed. State the agreed setup for deliverables and APM session documents, including version control and where the first Tasks will run when applicable. Distinguish new proposals from decisions already agreed with the User. Link the Spec and Plan for detail.
 3. Ask explicitly for approval of the understanding. Ask separately for any new decisions. Wait for approval. If the User makes corrections, update your understanding, explain what changed and any affected setup or decisions, and ask for approval again; replay the full understanding only when changes reshape most of it or the User asks.

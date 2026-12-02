@@ -42,9 +42,36 @@ The upstream workflow `.github/workflows/release-templates.yml` does the same on
 
 ## Install into a project
 
+One command, no prompts, safe to re-run:
+
 ```sh
-apm custom -r mwololokimanthi-ai/agentic-pm-pi -a pi
+bash install.sh /path/to/project
 ```
+
+or without a checkout:
+
+```sh
+bash <(curl -fsSL https://raw.githubusercontent.com/mwololokimanthi-ai/agentic-pm-pi/pi-templates/install.sh) /path/to/project
+```
+
+It performs the six steps that a bare `apm custom` leaves to the user:
+
+| Step | Why it is needed |
+|---|---|
+| Install `agentic-pm@latest` when the CLI is below 1.0.5 | The manifest declares `minCliVersion: 1.0.5` |
+| Save the repository with `skipDisclaimer: true` in `~/.apm/config.json` | Without it `apm custom` refuses with `Cannot ask "Do you understand and accept the risks?" without an interactive terminal` |
+| Resolve the latest tag and pass `-t` | Without `-t` it refuses with `Cannot ask "Select a release:" without an interactive terminal` |
+| Run `apm custom -t <tag> -a pi -f` | The sanctioned initializer; writes `.apm/` and `.agents/` |
+| Add the project root to `~/.pi/agent/trust.json` | Pi loads nothing from `.agents/skills` without project trust |
+| Verify ten skills with frontmatter and print the smoke test | A failed install should not look like a successful one |
+
+**An initialized project is upgraded by replacing `.agents/`, not by `apm update`.** `apm update` calls `selectRelease` whenever a newer release exists, and that call needs a TTY, so it can never run unattended. The installer downloads `pi.zip` for the target tag, overwrites `.agents/skills/` and `.agents/apm-guides/`, updates `releaseVersion` and `installedFiles` in `.apm/metadata.json`, and never touches `plan.md`, `spec.md`, `tracker.md` or `memory/` — verified by checksumming all three before and after an upgrade run.
+
+`-T <dir>` trusts a chosen ancestor instead of the project root. Trust inherits: one entry for `/home/dell/wt` covers every worktree under it, which is the cheapest way to make a multi-worktree project work.
+
+### Worktrees need no install at all
+
+`.agents/` is stateless configuration. Commit it once in the planning repository and every worktree, clone and CI checkout has the skills the moment it is created. Measured: a fresh `git worktree add` of a repository with committed `.agents/`, plus one trust entry on the parent directory, answered `/skill:apm-3-initiate-worker` with no install step. Only `.apm/` is per-tree state, and only the canonical planning tree should hold a live one.
 
 This writes `.agents/skills/`, `.agents/apm-guides/`, `.apm/` and
 `.apm/metadata.json` in the current directory. Pi discovers `.agents/skills/`
